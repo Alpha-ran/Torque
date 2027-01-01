@@ -74,3 +74,24 @@ test('rail riding should lose to a competitor',()=>{
  while(!r.player.finish&&r.t<380)r.tick({gas:true})
  assert.ok(r.player.finish&&r.rank>1)
 })
+for(const [idx,car] of cars.entries()){
+ test(car.id+' the expressway crest launches at speed, lands, and stays grounded at low speed',()=>{
+  const pass=fast=>{
+   const r=new Race(idx,true),b=r.player
+   r.t=0;b.s=2110;b.v=fast?car.top:23
+   let peak=0
+   while(b.s<2340&&r.t<12){
+    r.tick({gas:fast,nitro:fast})
+    peak=Math.max(peak,b.air)
+    if(!fast)b.v=23
+   }
+   assert.ok(b.s>=2340)
+   assert.equal(b.air,0)
+   if(fast)assert.equal(r.events.filter(([k])=>k==='land').length,1)
+   return peak
+  }
+  assert.equal(pass(false),0)
+  const air=pass(true)
+  assert.ok(air>.21&&air<3.6,'peak = '+air)
+ })
+}

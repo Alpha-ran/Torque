@@ -17,7 +17,16 @@ def obj(name,origin=(0,0,0)):
 
 def finish():
     m=bpy.data.meshes.new(id)
-    m.from_pydata([(x-org[0],org[1]-d,z-org[2]) for x,d,z in v],[],f)
+    def swept(x,d,z):
+        # Recess the outside of each bumper. Trim, optics and paint share the
+        # same profile and the warp is zero behind the bumper and on the axles.
+        if id=='Chassis':
+            t=max(0,min(1,1-d/.55))
+            d+=nose*(abs(x)/half)**2*t*t*(3-2*t)
+            t=max(0,min(1,1-(L-d)/.48))
+            d-=.09*max(0,(abs(x)/half-.34)/.66)**2*t*t*(3-2*t)
+        return (x-org[0],org[1]-d,z-org[2])
+    m.from_pydata([swept(*pt) for pt in v],[],f)
     keys=list(dict.fromkeys(ms))
     for k in keys:m.materials.append(k)
     layer=m.uv_layers.new()
@@ -63,10 +72,11 @@ def uvpart(key,u,w):
     x,y,a,b=uv['uvBlender'][key]
     return (mix(x,a,max(0,min(1,u))),mix(y,b,max(0,min(1,w))))
 def build(i,pars):
-    global paint,skin,glass,rubber,L
+    global paint,skin,glass,rubber,L,nose,half
     bpy.ops.wm.read_factory_settings(use_empty=True)
     L,W,H,F,B,R,RR,A,P,Q,D=pars
     wc=W*.5; cfg=uv['cars'][i];key=cfg['id']
+    nose=[.162,.106,.254][i];half=wc
     paint=mat('Livery','ffffff',.21,.26);skin=mat('Enamel',cfg['color'][1:],.29,.23)
     rubber=mat('Tyre','141525');dark=mat('Carbon','10121f',.28,.43)
     glass=mat('Glass','183452',.37,.19);rim=mat('Rim',cfg['rim'][1:],.64,.26)
@@ -110,14 +120,18 @@ def build(i,pars):
             rows.append([(u*width(d),d,mix(hood(d),shoulder(d),t)) for u,t in [(-.935,1),(-.82,.9),(-.65,.33),(-.60,.17),(-.36,.22),(0,.27),(.36,.22),(.60,.17),(.65,.33),(.82,.9),(.935,1)]])
         loft(rows,paint,False,lambda x,d,z:uvpart(part,.5+x/W,1-(d-a)/(b-a)))
     # Undertray, recessed wheel wells and bulbous nose / rear valance
-    box(0,L/2,.188,W*.71,L-.1,.17,dark)
+    box(0,L/2,.188,W*.71,L-.47,.17,dark)
     for side in [-1,1]:
         for y,r in [(F,R),(B,RR)]:
             beam((side*.63,y,r),(side*(wc-.205),y,r),r+.035,dark,36)
     for d in [0,L]:
         x=width(d);z=hood(d)
-        rows=[[(x*m,d,h) for m,h in [(-.957,.145),(-1,.34),(-.977,z-.07),(-.935,shoulder(d)),(-.6,z+.009),(0,z+.009),(.6,z+.009),(.935,shoulder(d)),(.977,z-.07),(1,.34),(.957,.145)]]]
-        poly(rows[0],skin)
+        rows=[]
+        for n in range(41):
+            j=(n-20)/20
+            q=interp([(0,.27),(.36,.22),(.60,.17),(.65,.33),(.82,.9),(.935,1)],abs(j)*.935)
+            rows.append([(x*j*m,d,h) for m,h in [(.955,.145),(.994,.34),(.979,z-.075),(.935,mix(z,shoulder(d),q))]])
+        loft(rows,skin)
     # Canopy: arced screens, roof, rails and inset quarter glass
     def canopy(d):
         t=interp([(A,0),(P,1),(Q,1),(D,0)],d)
@@ -144,8 +158,13 @@ def build(i,pars):
         line([low(d) for d in dd],.017,dark)
         beam(up(Q-.1),low(Q-.13),.026,dark)
         beam(low(A+.24),(s*wc*1.044,A+.24,shoulder(A+.24)+.11),.029,dark)
-        box(s*wc*1.04,A+.27,shoulder(A+.24)+.13,.178,.167,.09,skin)
-        box(s*wc*1.04,A+.359,shoulder(A+.24)+.13,.16,.012,.071,glass)
+        mx=s*wc*1.04;my=A+.27;mz=shoulder(A+.24)+.13
+        def shell(d,rx,rz,shift):
+            return [(mx+shift*s+rx*cos(j*pi/8),my+d,mz+rz*sin(j*pi/8)) for j in range(16)]
+        loft([shell(-.07,.02,.013,-.016),shell(-.031,.087,.049,0),shell(.018,.111,.057,.012),shell(.057,.105,.05,.012)],skin,True)
+        poly(shell(.058,.105,.05,.012),dark)
+        poly(shell(.061,.087,.039,.012),chrome)
+        beam((mx+s*.091,my+.003,mz),(mx+s*.047,my-.05,mz),.007,white)
         a=F+.5;b=B-.53
         line([(s*width(d)*m,d,z) for d,m,z in [(a+.08,.977,.78),(a,1,.47),(a+.05,.991,.21),(b-.05,.991,.21),(b,1.004,.57),(b,.978,.78)]],.006,grille)
         box(s*width(b-.18)*1.002,b-.18,shoulder(b-.18)-.132,.028,.147,.035,dark)
@@ -154,27 +173,48 @@ def build(i,pars):
             line([(s*width(d)*1.02,d,h) for d,h in [(2.35,.25),(3.28,.65),(3.21,.24)]],.022,skin)
     # Lower front intake, recessed fins and independent LED signatures
     def panel(coords,y,s,m):poly([(s*x,y,z) for x,z in coords],m)
-    box(0,.035,.126,W*.87,.205,.048,dark)
-    box(0,L-.044,.206,W*.83,.153,.164,dark)
+    for back in [False,True]:
+        xs=[wc*j/20 for j in range(-19,20)]
+        if back:loft([[(x,L+d,h) for d,h in [(-.13,.12),(.015,.12),(.015,.277),(-.13,.277)]] for x in xs],dark,True)
+        else:
+            loft([[(x,d,h+.035*(x/wc)**8) for d,h in [(-.083,.109),(-.074,.15),(.21,.18),(.21,.115)]] for x in xs],dark,True)
+            line([(x,-.075,.143+.035*(x/wc)**8) for x in xs],.005,chrome)
     zf=hood(0);zb=hood(L)
     for s in [-1,1]:
-        panel([(0,.17),(.61,.17),(.48,zf*.69),(0,zf*.69)],-.013,s,dark)
-        for j in range(4):box(.25*s,-.022,.197+j*(zf*.69-.194)*.23,.48,.028,.009,grille)
+        loft([[(s*x*j/16,-.013,z) for x,z in [(.61,.17),(.48,zf*.69)]] for j in range(17)],dark)
+        for j in range(5):
+            z=.18+j*(zf*.69-.184)*.21
+            loft([[(s*k*(.58-.026*j)/10,-.028,h) for h in (z,z+.009)] for k in range(11)],grille)
+        for j in range(7):
+            beam((s*(.024+j*.077),-.023,.182),(s*(.024+j*.07),-.021,zf*.67),.004,grille)
         panel([(.59,.18),(.77,.18),(.764,zf*.76),(.68,zf*.67)],-.014,s,dark)
         beam((s*.53,-.035,.16),(s*.485,-.025,zf*.64),.027,skin)
         if i==1:
-            box(s*.425,-.017,.687,.854,.035,.236,dark)
+            loft([[(s*j*.043,-.017,h) for h in [.571,.805]] for j in range(21)],dark)
+            line([(s*j*.043,-.022,.806) for j in range(21)],.006,chrome)
             for x in [.537,.751]:
                 beam((x*s,-.033,.69),(x*s,-.048,.69),.094,chrome,24)
                 beam((x*s,-.048,.69),(x*s,-.054,.69),.075,dark,24)
                 line([(s*x+.081*cos(j*pi/14),-.061,.69+.081*sin(j*pi/14)) for j in range(29)],.01,white)
+            for j in range(5):line([(s*j0*.039,-.023,.604+j*.04) for j0 in range(12)],.005,grille)
+            box(s*.819,-.018,.467,.084,.03,.032,red)
         else:
             panel([(.335,zf-.119),(.732,zf-.16),(.78,zf-.005),(.51,zf-.012)],-.021,s,dark)
             line([(s*x,-.03,zf+z) for x,z in [(.39,-.097),(.694,-.11),(.754,-.028)]],.015,white)
             line([(s*x,-.032,zf+z) for x,z in [(.55,-.086),(.61,-.044),(.71,-.066)]],.01,white)
-            poly([(s*.47,0,zf),(s*.755,0,zf),(s*.8,.33,hood(.33)+.063)],dark)
+            def head(u,d):
+                return (s*width(d)*u,d,mix(hood(d),shoulder(d),interp([(.36,.22),(.60,.17),(.65,.33),(.82,.9),(.935,1)],u))+.009)
+            lamp=[0,.05,.12,.195,.275,.36] if i==0 else [0,.09,.18,.285,.38,.46]
+            loft([[head(mix(.52,.874,j/5),d),head(.905,d)] for j,d in enumerate(lamp)],dark)
+            line([head(.88,d) for d in lamp[:-1]],.011,white)
+            line([head(u,.023) for u in [.56,.65,.73,.89]],.012,white)
+            line([head(u,d) for u,d in [(.64,.062),(.789,.13),(.846,.111)]],.009,white)
+            if i==2:
+                line([head(u,d) for u,d in [(.734,.195),(.805,.21),(.882,.38)]],.01,white)
         # Tail lamp fascia
-        box(s*.417,L+.004,zb-.145,.835,.033,.21,dark)
+        loft([[(s*j*.043,L+.019,h) for h in [zb-.247,zb-.036]] for j in range(21)],dark)
+        line([(s*j*.043,L+.026,zb-.042) for j in range(21)],.007,grille)
+        line([(s*j*.043,L+.017,zb-.276) for j in range(20)],.009,skin)
         if i==2:
             for pts in [[(.2,-.16),(.65,-.135),(.81,-.045)],[(.65,-.135),(.77,-.227)]]:
                 line([(s*x,L+.032,zb+h) for x,h in pts],.022,red)
@@ -184,6 +224,9 @@ def build(i,pars):
             line([(s*x,L+.036,zb+h) for x,h in pts],.017,red)
             beam((s*(a+.1),L+.036,zb-.147),(s*.73,L+.036,zb-.139),.01,red)
         box(s*.62,L+.003,.325,.468,.024,.182,grille)
+        for u in range(5):
+            x=s*(.42+.068*u)
+            beam((x,L+.025,.27),(x+.032*s,L+.025,.4),.011,dark)
         box(s*.782,L+.024,.331,.106,.016,.021,red)
         for x in ([[.58],[.602,.74],[.1]][i]):
             beam((s*x,L-.055,.24),(s*x,L+.086,.24),.075,chrome,24)
@@ -217,6 +260,7 @@ def build(i,pars):
             lathe([(-.135,.66),(-.145,.87),(-.115,.987),(-.076,1),(.083,1),(.124,.98),(.145,.91),(.15,.81),(.144,.70)],rubber)
             lathe([(.141,.704),(.15,.745),(.158,.73),(.158,.674),(.131,.643),(.07,.64)],rim)
             lathe([(.123,.978),(.128,.973)],grille)
+            lathe([(.155,.692),(.159,.721)],chrome if not i else rim)
             beam((X,y,r),(X+s*.092,y,r),r*.609,grille,32)
             beam((X+s*.092,y,r),(X+s*.1,y,r),r*.493,chrome,32)
             box(X+s*.109,y+.143,r,.036,.077,.232,caliper)
@@ -227,8 +271,17 @@ def build(i,pars):
                 poly([vert(ax,rr*r,a+shift) for ax,rr,shift in [(.13,.11,-.34),(.15,.704,-.003),(.15,.71,.143),(.13,.11,.34)]],rim)
             beam((X+s*.114,y,r),(X+s*.164,y,r),.059,rim,20)
             beam((X+s*.164,y,r),(X+s*.17,y,r),.029,dark,16)
+            for j in range(5):
+                a=j*2*pi/5
+                beam(vert(.163,.044,a),vert(.169,.044,a),.009,chrome,6)
             finish()
-    bpy.ops.wm.save_as_mainfile(filepath=root+'/tools/'+key+'.blend',compress=True)
+    paint.use_nodes=True
+    img=paint.node_tree.nodes.new('ShaderNodeTexImage')
+    img.image=bpy.data.images.load(root+'/public/art/'+key+'.webp')
+    img.image.filepath='//../public/art/'+key+'.webp'
+    paint.node_tree.links.new(img.outputs['Color'],paint.node_tree.nodes.get('Principled BSDF').inputs['Base Color'])
+    bpy.ops.wm.save_as_mainfile(filepath=root+'/tools/'+key+'.blend',compress=True,relative_remap=False)
+    paint.use_nodes=False
     bpy.ops.export_scene.gltf(filepath=root+'/public/cars/'+key+'.glb',export_format='GLB',export_yup=True)
 for num,params in enumerate([(4.265,1.91,1.28,.86,3.435,.325,.325,1.235,1.985,2.68,3.53),(5.02,2.01,1.44,.97,3.92,.362,.362,1.68,2.32,3.33,4.08),(4.94,2.10,1.135,1.08,3.78,.335,.36,1.01,2.09,2.767,3.64)]):
     build(num,params)

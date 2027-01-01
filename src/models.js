@@ -64,6 +64,13 @@ export function vehicle(a,i){
  const car=new T.Group(),body=a.models[i].clone(),chassis=body.getObjectByName('Chassis')
  car.add(body)
  const wheels=['FL','FR','BL','BR'].map(k=>body.getObjectByName('Wheel'+k))
+ const brakes=[]
+ chassis.traverse(o=>{
+  if(o.material?.name==='Tail'){
+   o.material=o.material.clone()
+   brakes.push(o.material)
+  }
+ })
  const shadow=billboard(a.stamp,cars[i].L*1.7,cars[i].W*1.85,.94)
  shadow.rotation.order='YXZ';shadow.rotation.set(-Math.PI/2,Math.PI/2,0);shadow.position.y=.032;car.add(shadow)
  const flames=[]
@@ -75,5 +82,9 @@ export function vehicle(a,i){
   }
   g.position.set(x,.24,cars[i].L/2+.09);g.visible=false;car.add(g);flames.push(g)
  }
- return {car,body,wheels,chassis,flames}
+ const trim=[]
+ for(const wheel of wheels)wheel.traverse(o=>{
+  if(o.isMesh&&!['Tyre','Rim'].includes(o.material.name))trim.push(o)
+ })
+ return {car,body,wheels,chassis,flames,shadow,brakes,trim}
 }

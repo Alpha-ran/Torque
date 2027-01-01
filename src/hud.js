@@ -1,14 +1,15 @@
+import {cockpit as instruments,updateCockpit} from './cockpit.js'
 import {track,course,length,district} from './track.js'
 import {clock} from './race.js'
 const $=id=>document.getElementById(id)
 export function hud(solo,cockpit,best){
- return '<div class="hud">'+(cockpit?'<div class="hood"></div>':'')+
+ return '<div class="hud">'+(cockpit?instruments():'')+
  '<div id="position" class="pos plate"></div><div id="lap" class="lap plate"></div><div id="district" class="district"></div>'+
  '<div class="timer plate"><b id="timer"></b><small>BEST　'+clock(best)+'</small></div>'+
  '<div class="map plate"><canvas width="360" height="360" id="map"></canvas></div>'+
  '<div class="spd plate"><b id="speed">0</b> <span>KM/H</span></div><div class="tank plate">NITRO<div><i id="nitro"></i></div></div>'+
  '<div id="drift" class="drift plate"></div><div class="note" id="note"></div><div class="center" id="count"></div>'+
- '<button class="pause" data-do="pause">Ⅱ　PAUSE</button><div class="touch"><div>'+[['ArrowLeft','◀'],['ArrowRight','▶'],['KeyR','R'],['KeyC','C'],['Space','DRIFT'],['ShiftLeft','N₂O'],['KeyS','BRAKE'],['KeyW','GAS']].map(([key,n],i)=>(i===4?'</div><div>':'')+'<button data-key="'+key+'">'+n+'</button>').join('')+'</div></div></div>'
+ '<button class="pause" data-do="pause">PAUSE</button><div class="touch"><div>'+[['ArrowLeft','◀'],['ArrowRight','▶'],['KeyR','R'],['KeyC','C'],['Space','DRIFT'],['ShiftLeft','NOS'],['KeyS','BRAKE'],['KeyW','GAS']].map(([key,n],i)=>(i===4?'</div><div>':'')+'<button data-key="'+key+'">'+n+'</button>').join('')+'</div></div></div>'
 }
 const sx=x=>139+x*.232,sy=z=>257+z*.232
 const path=new Path2D()
@@ -16,6 +17,7 @@ for(let pt of course)path.lineTo(sx(pt.x),sy(pt.z))
 path.closePath()
 export function paint(r,settings,notice){
  const b=r.player
+ if($('wheel')){ $('wheel').closest('.cabin').style.setProperty('--paint',b.car.color);updateCockpit(b) }
  const put=(id,val)=>{const n=$(id);if(n.textContent!==val)n.textContent=val}
  if($('position').dataset.val!=r.rank){
   $('position').dataset.val=r.rank;$('position').innerHTML=r.solo?'<b>TA</b>':'<b>'+r.rank+'</b> /8'

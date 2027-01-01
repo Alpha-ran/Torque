@@ -21,7 +21,7 @@ const N=Math.ceil(length/1.2)
 const samples=curve.getSpacedPoints(N)
 const hill=(a,b,c,d,s)=>ease(a,b,s)*(1-ease(c,d,s))
 const height=s=>7*hill(130,341,455,620,s)+13*hill(740,1060,1260,1560,s)+
-  23*hill(1650,1910,2500,2820,s)+4*hill(2096,2160,2185,2260,s)+6*hill(3000,3120,3230,3420,s)
+  23*hill(1650,1910,2500,2820,s)+5.1*hill(2096,2160,2210,2290,s)+6*hill(3000,3120,3230,3420,s)
 const width=s=>9.4+6.2*hill(29,62,77,122,s)+1.8*hill(1670,1900,2460,2690,s)-1.1*hill(459,580,1010,1140,s)
 export const course=samples.slice(0,N).map(({x,z},i)=>{
  const s=i*length/N,prev=samples[wrap(i-1,N)],next=samples[(i+1)%N]

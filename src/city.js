@@ -19,14 +19,24 @@ function roadways(scene,assets){
   if(!crossing){
    for(const sign of [-1,1]){
     const curb=(s,d,h)=>edge(s,sign*(1+d),h)
-    walks.quad(curb(u,0,.145),curb(u,7,.145),curb(v,7,.145),curb(v,0,.145),0xf2f5ff,null,1,[0,u/4,1.75,ds/4])
+    const bridge=u>1670&&u<2830
+    const depth=bridge?1.52:7
+    walks.quad(curb(u,0,.145),curb(u,depth,.145),curb(v,depth,.145),curb(v,0,.145),0xf2f5ff,null,1,[0,u/4,depth/4,ds/4])
+    kerbs.quad(curb(u,depth,.145),curb(v,depth,.145),curb(v,depth,-1.5),curb(u,depth,-1.5),0x404a65)
+    if(!bridge){
+     kerbs.quad(curb(u,7,.083),curb(v,7,.083),curb(v,25,-.36),curb(u,25,-.36),0x828aa2)
+    }else{
+     kerbs.quad(curb(u,1.25,.14),curb(v,1.25,.14),curb(v,1.25,1.23),curb(u,1.25,1.23),0x344966)
+     kerbs.quad(curb(u,1.25,1.23),curb(v,1.25,1.23),curb(v,1.25,1.31),curb(u,1.25,1.31),0xffde48)
+    }
     kerbs.quad(curb(u,0,-.04),curb(v,0,-.04),curb(v,0,.16),curb(u,0,.16),0x9096ac)
     kerbs.quad(curb(u,-.0,.161),curb(v,0,.161),curb(v,.31,.161),curb(u,.31,.161),i%4<2?0xff3063:0xffffff)
-    kerbs.quad(curb(u,2.4,.16),curb(v,2.4,.16),curb(v,2.63,.16),curb(u,2.63,.16),0xffc456)
+    if(!bridge)kerbs.quad(curb(u,2.4,.16),curb(v,2.4,.16),curb(v,2.63,.16),curb(u,2.63,.16),0xffc456)
     stripe(u,v,sign*(p.w-.35),sign*(p.w-.17))
     if(i%4===0)stripe(u,v,sign*4.45,sign*4.59)
     if(u>1610&&u<2870||u>3100&&u<3390||Math.abs(p.k)>.009){
-     walls.quad(curb(u,.05,.14),curb(v,.05,.14),curb(v,.05,1.1),curb(u,.05,1.1),0xeeeeff,
+     const [l,r]=sign>0?[v,u]:[u,v]
+     walls.quad(curb(l,.05,.14),curb(r,.05,.14),curb(r,.05,1.1),curb(l,.05,1.1),0xeeeeff,
        Math.abs(p.k)>.009?(p.k>0?'turn-right':'turn-left'):Math.floor(i/9)%2?'wall-pink':'wall-aqua')
     }
    }
@@ -145,21 +155,24 @@ export function buildCity(assets){
  const hero=(name,x,z,yaw,y=0)=>{
   const o=assets.buildings.getObjectByName(name).clone();o.rotation.y=yaw;o.position.set(x,y,z);scene.add(o)
  }
- hero('QFront',6,-108,-.12)
- hero('Vibe',-23.6,-115,.13)
+ hero('QFront',10,-114,-.12)
+ hero('Vibe',-22,-121,.13)
  const cyl=track(172,24)
- hero('109',cyl.x,cyl.z,1.13,.39)
+ hero('109',cyl.x,cyl.z,-.54,cyl.y-.45)
  let pl=B(0,0)
  pl.box(0,-2.2,-72,156,2.11,94,0x545e78)
- pl.box(-8,-.085,-100,22,.22,7,0x9399ac)
- pl.box(-12,5.1,-103,8.3,1.6,.4,ink);pl.wall(-12,5.13,-102.77,8.23,1.57,'s-center-gai')
- for(const k of [-16,-8])pl.box(k,0,-103,.2,6,.3,silver)
+ // Ground under the crossing, stepped city blocks and the port. Keep the bay open.
+ pl.box(-441,-12,-330,1492,11.7,1700,0x66758b)
+ pl.box(637,-12,225,664,11.6,650,0x606e84)
+ pl.box(637,-12,-1110,664,11.6,140,0x687899)
+ pl.box(-12,5.1,-109,8.3,1.6,.4,ink);pl.wall(-12,5.13,-108.77,8.23,1.57,'s-center-gai')
+ for(const k of [-16,-8])pl.box(k,-.5,-109,.2,6.5,.3,silver)
  for(let i=0;i<4;i++)street(-13+(i%2?4.7:-4.75),-114-i*5,0,i%2?-1.1:1.1,6,24+i*3,6,shops[i])
  street(28,-79,0,-.7,23,39,23,'f-mall-panels',false)
  const m=B(28,-79,-.7);m.box(0,0,.4,20,9,1.1,blue);m.wall(0,.2,1,19.8,8.6,'f-book-lobby')
  m.box(-2,11,.4,16,24,1,ink);m.wall(-2,11.25,1,15.6,23.4,'A2')
  for(let i=0;i<4;i++)street(18+i*11,-37,0,0,10.6,24+rand()*31,11,shops[i+3])
- for(let i=0;i<4;i++)street(-32-i*11,-68+i*5,0,.5,10.8,23+rand()*19,11,shops[i])
+ for(let i=0;i<4;i++)street(-36-i*11,-63+i*5,0,.5,10.8,23+rand()*19,11,shops[i])
  for(let x of [-1,1]){
   let corner=B(x*18,-54,-x*1.4)
   for(let i=0;i<4;i++){
@@ -208,12 +221,24 @@ export function buildCity(assets){
    const q=track(s,e*(p.w+.62)),a=-p.a
    if(s>1640&&s<2850||s>3120&&s<3385){
     const {box}=B(q.x,q.z,a,q.y)
-    box(e*1.15,-1.4,0,3,1.4,10.4,blue)
+    box(e*1.15,-1.75,0,2.45,1.13,10.4,blue)
     if(s%36<9.25)box(e*.7,-28,0,1.65,27.4,2.7,silver)
    }else{
     const b=B(q.x,q.z,a,q.y)
-    for(let n of [-3,0,3])b.box(0,0,n,.094,1.22,.104,blue)
-    for(let h of [.52,1.15])b.box(0,h,0,.088,.087,9.26,silver)
+    // Each rail follows the actual outside edge, even where the plaza narrows quickly.
+    const post=u=>{
+     const pt=track(u,e*(track(u).w+.62))
+     return B(pt.x,pt.z,-pt.a,pt.y)
+    }
+    for(let n=0;n<3;n++){
+     const t=s+(n-1.5)*9.25/3
+     const left=post(t),right=post(t+9.25/3)
+     left.box(0,0,0,.094,1.22,.104,blue)
+     for(let h of [.52,1.15]){
+      left.b.quad(left.p(0,h,0),right.p(0,h,0),right.p(0,h+.085,0),left.p(0,h+.085,0),silver)
+      left.b.quad(left.p(-.045,h+.085,0),right.p(-.045,h+.085,0),right.p(.045,h+.085,0),left.p(.045,h+.085,0),cream)
+     }
+    }
     if(rand()<.56&&s>5){
      const xy=track(s,e*(p.w+3.6))
      tree(xy.x,xy.z,p.y,.81+rand()*.52,a)
@@ -231,7 +256,7 @@ export function buildCity(assets){
    b.box(0,-8.6,0,Math.min(100,45+2*p.w),6,12,0x596378,false)
   }else{
    const b=B(p.x,p.z,-p.a,p.y)
-   b.box(0,-1.53,0,p.w*2+1,1.25,11,0x596478)
+   b.box(0,-1.92,0,p.w*2+1,1.23,11,0x596478)
   }
  }
  for(let s=3127;s<3390;s+=6){
@@ -251,17 +276,27 @@ export function buildCity(assets){
   }
   for(const e of [-1,1])b.box(e*12.4,-1,0,1.81,9.6,3.44,silver)
  }
+ // Follow the bridge profile. Both ends of each sloped stay meet a post.
  for(let s=1960;s<2360;s+=115){
   const p=track(s),b=B(p.x,p.z,-p.a,p.y)
   for(const e of [-1,1]){
-   b.box(e*12,-25,0,1.84,52,3.7,cream)
-   for(let j=-4;j<=4;j++){
-    const a=track(s+j*9,e*12),k=B(a.x,a.z,-a.a,a.y)
-    k.box(0,0,0,.17,25-.58*Math.abs(j*9),.17,cream)
-    k.box(0,24.67-.58*Math.abs(j*9),0,.41,.36,9.7,cream)
+   b.box(e*13,-34,0,1.84,61,3.7,cream)
+   b.box(e*13,23.95,1.92,1.83,2.34,.23,hot)
+   b.box(e*13,26.8,0,.73,.96,.73,hot)
+   const cable=j=>{
+    const pt=track(s+j*9.58,e*13)
+    const h=3.4+21.8*(1-Math.abs(j)/6)**2
+    return B(pt.x,pt.z,-pt.a,pt.y+h)
+   }
+   for(let j=-6;j<6;j++){
+    const a=cable(j),k=cable(j+1)
+    a.box(0,-3.4-21.8*(1-Math.abs(j)/6)**2,0,.133,3.4+21.8*(1-Math.abs(j)/6)**2,.133,cream)
+    for(const t of [-.18,.18])a.b.quad(a.p(t,0,0),k.p(t,0,0),k.p(t,.34,0),a.p(t,.34,0),cream)
+    a.b.quad(a.p(-.18,0,0),k.p(-.18,0,0),k.p(.18,0,0),a.p(.18,0,0),silver)
    }
   }
   b.box(0,24,0,26,2.3,3.2,cream)
+  b.box(0,24.18,1.63,24.2,.27,.12,blue)
  }
  // Entry lights flank the road instead of blocking the landmark.
  const lights=[]

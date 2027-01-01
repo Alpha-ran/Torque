@@ -1,5 +1,5 @@
 import * as T from 'three'
-import tiles from './tiles.json'
+import tiles from './tiles.json' with { type: 'json' }
 // Small static mesh builder. Cells are frustum-culled independently.
 const colors=new Map()
 function rgb(hex){

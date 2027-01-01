@@ -33,7 +33,7 @@ const diff=['ROOKIE','STREET','EXPERT'],cams=['CHASE','LOW','DRIVER','FAR']
 const hintErr=()=>unable?'<p class="sub">LOCAL SAVE UNAVAILABLE</p>':''
 function select(n){
  selected=wrap(n,actions.length||1)
- for(const b of app.querySelectorAll('button[data-do]'))b.classList.toggle('selected',actions[selected]===b.dataset.do)
+ for(const b of app.querySelectorAll('[data-do],[data-level]'))b.classList.toggle('selected',actions[selected]===(b.dataset.do||b.dataset.level))
 }
 function show(page){
  panel=page;saveGame()
@@ -65,7 +65,7 @@ function show(page){
   actions=['difficulty','quality','motion','ghost','fx','music','back']
   const row=(id,label,v)=>'<div class="row">'+label+button(id,'‹　'+v+'　›','')+'</div>'
   app.innerHTML=sheet('<h1>SETTINGS</h1>'+row('difficulty','RIVALS',diff[settings.difficulty])+row('quality','GRAPHICS',['ECO','BALANCED','HIGH'][settings.quality])+row('motion','SPEED FX',settings.motion?'ON':'OFF')+row('ghost','BEST RUN GHOST',settings.ghost?'ON':'OFF')+
-   ['fx','music'].map(k=>'<label class="row">'+(k==='fx'?'SOUND FX':'MUSIC')+'<input type="range" min="0" max="100" data-level="'+k+'" value="'+settings[k]+'"></label>').join('')+
+   ['fx','music'].map(k=>'<label class="row">'+(k==='fx'?'SOUND FX':'MUSIC')+'<input type="range" min="0" max="100" step="5" data-level="'+k+'" value="'+settings[k]+'"></label>').join('')+
    hint()+button('back','‹ BACK','nav'),back!=='pause')
  }else if(page==='pause'){
   actions=['resume','restart','settings','home']
@@ -87,7 +87,7 @@ function done(){
  const title=race.solo?(beat?'NEW RECORD':'TIME ATTACK'):race.rank===1?'VICTORY':'FINISH　P'+race.rank
  const rows=race.solo?'<div class="row">BEST TIME<span>'+clock(settings.records[dataKey()].total)+'</span></div>':
  race.order.map((a,i)=>'<div class="row '+(a.i?'':'you')+'">0'+(i+1)+'　'+a.name+'<span>'+a.car.id+'</span>'+(a.finish?clock(a.finish):Math.ceil(length*3-a.s)+' M LEFT')+'</div>').join('')
- app.innerHTML=sheet('<h1>'+title+'</h1><div class="sub">TOTAL　'+clock(b.finish)+'　 •　 LAP　'+clock(lap)+'　 •　 DRIFT　'+b.score+'</div>'+rows+
+ app.innerHTML=sheet('<h1>'+title+'</h1><div class="sub">TOTAL　'+clock(b.finish)+'　 •　 BEST LAP　'+clock(lap)+'　 •　 DRIFT　'+b.score+'</div>'+rows+
   hintErr()+'<div class="links">'+button('home','‹ MENU','nav')+primary('restart','RETRY')+'</div>',false,'finish')
  actions=['restart','home'];select(0)
 }
@@ -123,7 +123,7 @@ function perform(id,delta=1){
  if(id==='garage'){launch('garage');return}
  if(id==='settings')back=panel
  if(id==='back')id=back
- if(id==='resume'){last=performance.now();show('race');return}
+ if(id==='resume'){last=performance.now();held={};show('race');return}
  if(id==='mode'){settings.solo=!settings.solo;show('home');select(1);return}
  if(/^car\d/.test(id)){settings.model=+id[3];show('garage');return}
  if(panel==='settings'&&actions.includes(id)&&id!=='back'){
@@ -161,8 +161,9 @@ function press(code){
 document.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return
  if(e.code==='Tab')return
- if(e.target.tagName==='INPUT'&&e.code.startsWith('Arrow'))return
- if(e.code==='Enter'&&e.target.tagName==='BUTTON')return
+ if(e.target.tagName==='INPUT'&&['ArrowLeft','ArrowRight'].includes(e.code))return
+ if(e.target.tagName==='BUTTON'&&['Enter','Space'].includes(e.code))return
+ if(e.code.startsWith('Arrow')&&document.activeElement!==document.body)document.activeElement.blur()
  e.preventDefault();if(!e.repeat){mixer.unlock();press(e.code)}
 })
 document.addEventListener('keyup',e=>{held[e.code]=false})
@@ -209,6 +210,7 @@ function frame(time){
    if(type==='count')mixer.beep(n?440:932,n?.14:.32)
    if(type==='lap')notify(n===race.tours?'FINAL LAP':'LAP '+n)
    if(type==='drift'&&n>75)notify('BANKED +'+n)
+   if(type==='land')mixer.beep(72,.15)
   }
   race.events.length=0
   mixer.drive(race.player)

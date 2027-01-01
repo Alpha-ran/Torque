@@ -13,7 +13,8 @@ function racer(i,model,solo){
  return {i,name:names[i],model,car:cars[model],s:-5-index*4.8,d:solo?0:index%2?2.35:-2.35,
  v:0,vy:0,drift:0,steer:0,slip:0,brake:false,boost:false,nitro:60,spin:0,lap:0,next:0,
  time:0,splits:[],finish:null,impact:0,flash:0,score:0,chain:0,combo:0,bank:0,
- avoidance:0,cool:0,contact:0,wrong:false,locked:false,roll:0}
+ avoidance:0,cool:0,contact:0,wrong:false,locked:false,roll:0,
+ air:0,lift:0,landing:0}
 }
 export class Race {
  constructor(model=0,solo=false,difficulty=1){
@@ -27,7 +28,7 @@ export class Race {
   const c=this.player;if(this.t<0||c.finish!=null)return
   // Recover in the same longitudinal position. Moving forward here would allow skipping gates.
   const lane=[0,-4,4,-6.5,6.5].find(d=>!this.racers.some(b=>b.i&&Math.abs(b.d-d)<2.3&&Math.abs(this.gap(c,b))<7))
-  Object.assign(c,{d:lane??0,v:Math.max(0,Math.min(16,c.v)),vy:0,steer:0,drift:0,slip:0,contact:1.3,impact:0,chain:0,combo:0,bank:0,roll:0})
+  Object.assign(c,{d:lane??0,v:Math.max(0,Math.min(16,c.v)),vy:0,steer:0,drift:0,slip:0,contact:1.3,impact:0,chain:0,combo:0,bank:0,roll:0,air:0,lift:0,landing:0})
  }
  gap(a,b){return wrap(b.s-a.s+length/2,length)-length/2}
  inputAI(b,dt,p){
@@ -65,7 +66,7 @@ export class Race {
  drive(b,input,dt,p){
   let {car}=b
   b.steer=approach(b.steer,input.x||0,input.x?10:14,dt)
-  const hand=input.hand&&b.v>10, dir=Math.sign(b.v)||1
+  const hand=input.hand&&b.v>10&&!b.air, dir=Math.sign(b.v)||1
   b.drift=approach(b.drift,hand?b.steer*car.drift:0,hand?5.3:7.7,dt)
   b.brake=input.stop||hand
   if(!input.nitro||b.nitro>=20)b.locked=false
@@ -83,7 +84,7 @@ export class Race {
   const speed=Math.abs(b.v),side=b.steer*car.turn*(hand?.24:.205)+b.drift*.075
   const load=clamp(p.k*speed*speed*.18,-22,22)
   const target=clamp(side*b.v-load,-26,26)
-  b.vy=approach(b.vy,target,hand?3.6:car.grip*(input.x?1.25:1.7),dt)
+  if(!b.air)b.vy=approach(b.vy,target,hand?3.6:car.grip*(input.x?1.25:1.7),dt)
   b.slip=approach(b.slip,(b.steer*.14*dir+b.drift*.46)*clamp(speed/14,0,1),hand?7:11,dt)
   if(hand&&Math.abs(b.drift)>.25&&b.impact<.1){
    b.chain+=dt
@@ -126,13 +127,32 @@ export class Race {
    b.d+=b.vy*dt
    b.roll=approach(b.roll,clamp(-b.steer*b.v*.00095,-.065,.065),6,dt)
    b.s+=b.v*dt*Math.cos(b.drift*.3)/clamp(1-b.d*p.k,.81,1.19)
+   // Carry vertical momentum over the expressway crest. Ignore tiny differences
+   // between the smoothed tangent and the piecewise linear asphalt mesh.
+   const next=track(b.s),ds=b.s-oldS
+   b.landing=Math.max(0,b.landing-dt*3.3)
+   if(!b.air && p.s>2128 && p.s<2159 && b.v>48 &&
+      (p.grade-track(oldS+3).grade)*b.v*b.v>54){
+    b.lift=p.grade*ds/dt
+    b.air=.003
+   }
+   if(b.air){
+    const above=b.air+p.y+b.lift*dt-9*dt*dt-next.y
+    b.lift-=18*dt
+    if(above<=0){
+     b.landing=clamp((next.grade*b.v-b.lift)/7,0,1)
+     if(!b.i&&b.landing>.3)this.events.push(['land',b.landing])
+     b.lift=0
+    }
+    b.air=Math.max(0,above)
+   }
    b.spin-=b.v*dt/.34
    this.advance(b,oldS,dt)
   }
   for(let i=0;i<this.racers.length;i++){
    const a=this.racers[i];if(a.finish!=null||a.contact>0)continue
    for(const b of this.racers.slice(i+1)){
-    if(b.finish!=null||b.contact>0)continue
+    if(b.finish!=null||b.contact>0||Math.abs(b.air-a.air)>1.45)continue
     const sep=this.gap(a,b),side=b.d-a.d
     const pen=(a.car.W+b.car.W)/2+.05-Math.abs(side)
     if(pen<=0||Math.abs(sep)>(a.car.L+b.car.L)*.49)continue
@@ -156,7 +176,7 @@ export class Race {
    }
   }
   this.rank=this.order.indexOf(this.player)+1
-  if(this.solo&&this.t>=this.log.length*.05)this.log.push([this.player.s,this.player.d,this.player.slip])
+  if(this.solo&&this.log.length<36000&&this.t>=this.log.length*.05)this.log.push([this.player.s,this.player.d,this.player.slip,this.player.air])
  }
 }
 const difficultySpeed=[50,59,67]

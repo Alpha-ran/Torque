@@ -9,7 +9,9 @@ for(const f of fs.readdirSync('dist',{recursive:true})){
  const mime=types[f.split('.').pop()]
  if(mime)files[f.replaceAll('\\','/')]='data:'+mime+';base64,'+fs.readFileSync(path.join('dist',f)).toString('base64')
 }
-const result=html.replace(/<link[^>]+href="([^"]+\.css)"[^>]*>/g,(_,src)=>'<style>'+read(src)+'</style>')
+const notices=read('THREE-LICENSE.txt')+'\n'+read('art/OFL.txt')
+const result=html.replace('</body>',()=>'<script type="text/plain" id="licenses">'+notices+'</script></body>')
+ .replace(/<link[^>]+href="([^"]+\.css)"[^>]*>/g,(_,src)=>'<style>'+read(src)+'</style>')
  .replace(/<script[^>]+src="([^"]+\.js)"[^>]*><\/script>/,(_,src)=>'<script type="module">window.gameFiles='+JSON.stringify(files)+';\n'+read(src).replaceAll('</script','<\\/script')+'</script>')
 fs.mkdirSync('artifacts',{recursive:true})
 fs.writeFileSync('artifacts/REBEL-RUSH.html',result)
