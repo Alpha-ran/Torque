@@ -1,1 +1,22 @@
-{"name":"rebel-rush-tokyo","private":true,"version":"0.1.0","type":"module","scripts":{"dev":"vite","build":"vite build --base=./","preview":"vite preview","test":"node --test tests/*.test.js","portable":"npm run build && node tools/portable.mjs","test:browser":"npm run portable && node tests/browser.mjs"},"dependencies":{"three":"0.174.0"},"devDependencies":{"playwright":"^1.62.1","vite":"^6.4.1"}}
+{
+  "name": "rebel-rush-tokyo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base=./",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.js",
+    "portable": "npm run build && node tools/portable.mjs",
+    "test:browser": "npm run portable && node tests/browser.mjs",
+    "test:victory": "npm run portable && node tests/victory.mjs"
+  },
+  "dependencies": {
+    "three": "0.174.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.62.1",
+    "vite": "^6.4.1"
+  }
+}
